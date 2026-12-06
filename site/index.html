@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#050b1a">
+    <meta name="description" content="Project Lifeline synthetic hospital emergency and resource management dashboard.">
+    <title>Project Lifeline</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">SYNTHETIC SCENARIO DASHBOARD</p>
+        <h1>PROJECT <span>LIFELINE</span></h1>
+        <p class="subtitle">Hospital emergency forecasting &amp; resource management</p>
+      </div>
+      <div class="model-badge" id="model-info">Preparing static model…</div>
+    </header>
+
+    <main>
+      <div class="status-row" role="note">
+        <span><i class="status-dot"></i> Synthetic data</span>
+        <span><i class="status-dot"></i> Educational prototype · not for clinical use</span>
+      </div>
+
+      <section id="app-error" class="error-card" role="alert" hidden>
+        <strong>Dashboard could not start</strong>
+        <p id="app-error-message"></p>
+      </section>
+
+      <div class="dashboard">
+        <aside class="control-panel">
+          <h2>Scenario controls</h2>
+          <label for="horizon">Forecast horizon <output id="horizon-output">7 days</output></label>
+          <input id="horizon" type="range" min="3" max="14" value="7" data-output="horizon-output" data-output-format="days">
+          <label for="flu">Flu activity <output id="flu-output">0.50</output></label>
+          <input id="flu" type="range" min="0" max="1" step="0.05" value="0.5" data-output="flu-output" data-output-format="decimal">
+          <label class="check-row" for="event"><input id="event" type="checkbox"> Local mass-gathering event</label>
+          <hr>
+          <label for="beds">Total beds <output id="beds-output">180</output></label>
+          <input id="beds" type="range" min="100" max="400" step="10" value="180" data-output="beds-output">
+          <label for="admit">Inpatient admit rate <output id="admit-output">25%</output></label>
+          <input id="admit" type="range" min="0.1" max="0.5" step="0.01" value="0.25" data-output="admit-output" data-output-format="percent">
+          <label for="discharge">Daily discharge rate <output id="discharge-output">18%</output></label>
+          <input id="discharge" type="range" min="0.08" max="0.3" step="0.01" value="0.18" data-output="discharge-output" data-output-format="percent">
+          <label for="pool">Available staff pool <output id="pool-output">8</output></label>
+          <input id="pool" type="range" min="1" max="40" value="8" data-output="pool-output">
+          <div class="preset-group" aria-label="Scenario presets">
+            <p>Quick scenarios</p>
+            <button type="button" class="preset-button" data-preset="baseline">Reset defaults</button>
+            <button type="button" class="preset-button" data-preset="surge">High-demand surge</button>
+          </div>
+          <p class="muted small">Model architecture and synthetic history use fixed reproducible defaults in this static edition.</p>
+        </aside>
+
+        <section class="main-content">
+          <section class="metrics" aria-label="Key forecast metrics">
+            <article class="metric-card"><span>Next-day admissions</span><strong id="next-admissions">—</strong><small id="next-change">—</small></article>
+            <article class="metric-card"><span>Beds free now</span><strong id="current-beds">—</strong><small>of selected total beds</small></article>
+            <article class="metric-card"><span>Peak projected shortage</span><strong id="peak-shortage">—</strong><small>at worst in selected horizon</small></article>
+            <article class="metric-card"><span>Model R² (test)</span><strong id="model-r2">—</strong><small id="model-mae">—</small></article>
+          </section>
+
+          <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+            <button type="button" id="tab-forecast" role="tab" aria-controls="panel-forecast" aria-selected="true" tabindex="0" data-tab="forecast">Forecast</button>
+            <button type="button" id="tab-capacity" role="tab" aria-controls="panel-capacity" aria-selected="false" tabindex="-1" data-tab="capacity">Bed capacity</button>
+            <button type="button" id="tab-triage" role="tab" aria-controls="panel-triage" aria-selected="false" tabindex="-1" data-tab="triage">Illustrative triage</button>
+            <button type="button" id="tab-optimizer" role="tab" aria-controls="panel-optimizer" aria-selected="false" tabindex="-1" data-tab="optimizer">Staffing optimizer</button>
+            <button type="button" id="tab-performance" role="tab" aria-controls="panel-performance" aria-selected="false" tabindex="-1" data-tab="performance">Model performance</button>
+            <button type="button" id="tab-dataset" role="tab" aria-controls="panel-dataset" aria-selected="false" tabindex="-1" data-tab="dataset">Dataset</button>
+            <button type="button" id="tab-about" role="tab" aria-controls="panel-about" aria-selected="false" tabindex="-1" data-tab="about">About</button>
+          </nav>
+
+          <section id="panel-forecast" role="tabpanel" aria-labelledby="tab-forecast" tabindex="0" data-panel class="panel">
+            <h2>Emergency admissions</h2>
+            <p class="muted">Observed history and a recursive Random Forest forecast. Scenario overrides affect forecast features.</p>
+            <p id="forecast-legend" class="legend"></p>
+            <div id="forecast-chart" class="chart-card"></div>
+            <div id="forecast-table"></div>
+          </section>
+
+          <section id="panel-capacity" role="tabpanel" aria-labelledby="tab-capacity" tabindex="0" data-panel class="panel" hidden>
+            <h2>Projected free beds</h2>
+            <p class="muted">Occupancy rolls forward using adjustable inpatient admission and discharge assumptions.</p>
+            <div class="metrics compact">
+              <article class="metric-card"><span>Days in shortage</span><strong id="shortage-days">—</strong></article>
+              <article class="metric-card"><span>Total unmet bed-days</span><strong id="unmet-bed-days">—</strong></article>
+            </div>
+            <div id="capacity-chart" class="chart-card"></div>
+            <div id="capacity-table"></div>
+          </section>
+
+          <section id="panel-triage" role="tabpanel" aria-labelledby="tab-triage" tabindex="0" data-panel class="panel" hidden>
+            <h2>Illustrative triage score</h2>
+            <p class="inline-disclaimer"><span aria-hidden="true">●</span> Educational scoring only. Invented thresholds; not clinically validated or for patient care.</p>
+            <div class="triage-form">
+              <label>Age <input id="age" type="number" min="0" max="100" value="45"></label>
+              <label>Heart rate (bpm) <input id="heart-rate" type="number" min="30" max="180" value="85"></label>
+              <label>Respiratory rate (/min) <input id="resp-rate" type="number" min="5" max="40" value="16"></label>
+              <label>Systolic BP (mmHg) <input id="systolic-bp" type="number" min="60" max="200" value="120"></label>
+              <label>SpO₂ (%) <input id="spo2" type="number" min="80" max="100" value="97"></label>
+              <label>Temperature (°C) <input id="temperature" type="number" min="34" max="41" step="0.1" value="36.8"></label>
+              <label>Consciousness
+                <select id="consciousness"><option>Alert</option><option>Voice</option><option>Pain</option><option>Unresponsive</option></select>
+              </label>
+            </div>
+            <div class="triage-result"><strong id="triage-band">—</strong><span id="triage-score">—</span><progress id="triage-meter" max="20" value="0"></progress></div>
+            <div id="triage-parts"></div>
+          </section>
+
+          <section id="panel-optimizer" role="tabpanel" aria-labelledby="tab-optimizer" tabindex="0" data-panel class="panel" hidden>
+            <h2>Staff allocation scenario</h2>
+            <p class="inline-disclaimer"><span aria-hidden="true">●</span> Simplified educational allocation model; not an operational staffing tool.</p>
+            <p>Allocated staff across departments: <strong id="optimizer-total">—</strong></p>
+            <div id="optimizer-table"></div>
+          </section>
+
+          <section id="panel-performance" role="tabpanel" aria-labelledby="tab-performance" tabindex="0" data-panel class="panel" hidden>
+            <h2>Held-out model performance</h2>
+            <p id="test-days" class="muted"></p>
+            <div class="metrics compact">
+              <article class="metric-card"><span>R²</span><strong id="r2">—</strong></article>
+              <article class="metric-card"><span>MAE</span><strong id="mae">—</strong></article>
+              <article class="metric-card"><span>RMSE</span><strong id="rmse">—</strong></article>
+            </div>
+            <h3>Actual vs predicted admissions</h3>
+            <div id="performance-chart" class="chart-card"></div>
+            <h3>Feature importance</h3>
+            <div id="importance-chart" class="chart-card"></div>
+            <p class="muted small">Metrics are on a chronological synthetic holdout; they do not represent real-world performance.</p>
+          </section>
+
+          <section id="panel-dataset" role="tabpanel" aria-labelledby="tab-dataset" tabindex="0" data-panel class="panel" hidden>
+            <div class="section-heading"><div><h2>Synthetic dataset</h2><p class="muted">Most recent 200 of 730 generated days.</p></div>
+              <a id="download-data" class="button" download="lifeline_synthetic.csv">Download CSV</a></div>
+            <div id="dataset-table"></div>
+          </section>
+
+          <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" tabindex="0" data-panel class="panel" hidden>
+            <h2>About this project</h2>
+            <p><strong>Pipeline:</strong> synthetic dataset → lag features → Random Forest regression → bed-capacity analysis → illustrative triage → staffing allocation.</p>
+            <p>This GitHub Pages edition runs entirely in the browser. The forest is trained during the Pages build using the original Python project and its default settings. Scenario changes are calculated locally.</p>
+            <p><strong>Gautam Buddha University</strong> · B.Tech AI mini project<br>Made by Rushil Dubey (235UAI055) and Yogya Yadav (245UAI139) · Submitted to Ujjwal Tomar, Faculty, ICT Department.</p>
+            <p class="inline-disclaimer"><strong>Disclaimer:</strong> All data is synthetic. Triage scoring and optimization are educational prototypes, not validated clinical systems. Do not use for patient care or operations.</p>
+            <p><a href="https://github.com/dubeydi2005/project-lifeline">View the source repository</a></p>
+          </section>
+        </section>
+      </div>
+    </main>
+    <footer>PROJECT LIFELINE · Synthetic data only · Static browser edition</footer>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>
