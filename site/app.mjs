@@ -21,23 +21,52 @@ function fmt(value, digits = 0) {
   });
 }
 
-function svgLineChart(series, { height = 270, labels = true } = {}) {
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+function svgLineChart(series, { height = 270, labels = true, zeroLine = false } = {}) {
   const width = 900;
   const pad = { top: 16, right: 18, bottom: labels ? 38 : 14, left: 48 };
-  const values = series.flatMap((item) => item.values.map((point) => point.y));
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const values = series.flatMap((item) => [
+    ...item.values.map((point) => point.y),
+    ...(item.band ?? []).flatMap((point) => [point.lower, point.upper]),
+  ]);
+  const min = Math.min(...values, ...(zeroLine ? [0] : []));
+  const max = Math.max(...values, ...(zeroLine ? [0] : []));
   const span = max - min || 1;
   const pointCount = Math.max(...series.map((item) => (item.offset ?? 0) + item.values.length));
   const x = (index) => pad.left + index * (width - pad.left - pad.right) / Math.max(pointCount - 1, 1);
   const y = (value) => height - pad.bottom - (value - min) * (height - pad.top - pad.bottom) / span;
-  const paths = series.map((item) => {
+  const bands = series.map((item, seriesIndex) => {
+    if (!item.band) return "";
+    const upper = item.band.map((point, index) => `${x(index + (item.offset ?? 0)).toFixed(1)},${y(point.upper).toFixed(1)}`);
+    const lower = [...item.band].reverse().map((point, index) => {
+      const sourceIndex = item.band.length - index - 1;
+      return `${x(sourceIndex + (item.offset ?? 0)).toFixed(1)},${y(point.lower).toFixed(1)}`;
+    });
+    return `<polygon class="series-band-${seriesIndex}" points="${upper.concat(lower).join(" ")}" fill="${item.bandColor ?? item.color}" fill-opacity="0.14"><title>${escapeHtml(item.bandLabel ?? "Forecast interval")}</title></polygon>`;
+  }).join("");
+  const paths = series.map((item, seriesIndex) => {
     const points = item.values.map((point, index) => `${index ? "L" : "M"}${x(index + (item.offset ?? 0)).toFixed(1)},${y(point.y).toFixed(1)}`).join(" ");
-    return `<path d="${points}" fill="none" stroke="${item.color}" stroke-width="3" ${item.dash ? 'stroke-dasharray="7 5"' : ""}/>`;
+    const markers = item.values.map((point, index) => {
+      const px = x(index + (item.offset ?? 0)).toFixed(1);
+      const py = y(point.y).toFixed(1);
+      const tooltip = point.tooltip ?? `${point.label ?? ""}: ${fmt(point.y, 1)}`;
+      return `<circle class="chart-point" cx="${px}" cy="${py}" r="3.5" fill="${point.color ?? item.color}" tabindex="0" role="graphics-symbol" aria-label="${escapeHtml(tooltip)}"><title>${escapeHtml(tooltip)}</title></circle>`;
+    }).join("");
+    return `<g class="series-line-${seriesIndex}"><path d="${points}" fill="none" stroke="${item.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ${item.dash ? 'stroke-dasharray="7 5"' : ""}/>${markers}</g>`;
   }).join("");
   const tickValues = [min, min + span / 2, max];
   const ticks = tickValues.map((value) => `<text x="${pad.left - 8}" y="${y(value) + 4}" text-anchor="end">${fmt(value, 0)}</text>`).join("");
   const grid = tickValues.map((value) => `<line x1="${pad.left}" x2="${width - pad.right}" y1="${y(value)}" y2="${y(value)}"/>`).join("");
+  const baseline = zeroLine ? `<line class="zero-line" x1="${pad.left}" x2="${width - pad.right}" y1="${y(0)}" y2="${y(0)}"><title>Zero beds available</title></line>` : "";
   const pointsByPosition = new Map();
   for (const item of series) {
     item.values.forEach((point, index) => pointsByPosition.set(index + (item.offset ?? 0), point));
@@ -47,8 +76,8 @@ function svgLineChart(series, { height = 270, labels = true } = {}) {
       .map((point, index) => `<text x="${[pad.left, width / 2, width - pad.right][index]}" y="${height - 8}" text-anchor="${["start", "middle", "end"][index]}">${point?.label ?? ""}</text>`)
       .join("")
     : "";
-  return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Line chart">
-    <g class="grid">${grid}</g><g class="axis-labels">${ticks}${dateLabels}</g>${paths}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Interactive line chart">
+    <g class="grid">${grid}</g>${bands}${baseline}<g class="axis-labels">${ticks}${dateLabels}</g>${paths}</svg>`;
 }
 
 function svgBars(rows, labelKey, valueKey, color = "#22D3EE") {
@@ -62,10 +91,97 @@ function svgBars(rows, labelKey, valueKey, color = "#22D3EE") {
     const y = 12 + index * rowHeight;
     const barWidth = (width - labelWidth - valueWidth - 24) * row[valueKey] / max;
     return `<text x="8" y="${y + 18}">${row[labelKey]}</text>
-      <rect x="${labelWidth}" y="${y + 4}" width="${barWidth}" height="16" rx="5" fill="${color}"/>
+      <rect x="${labelWidth}" y="${y + 4}" width="${barWidth}" height="16" rx="5" fill="${color}"><title>${row[labelKey]}: ${fmt(row[valueKey] * 100, 1)}%</title></rect>
       <text x="${Math.min(labelWidth + barWidth + 8, width - valueWidth)}" y="${y + 18}">${fmt(row[valueKey] * 100, 1)}%</text>`;
   }).join("");
   return `<svg class="chart bars" viewBox="0 0 ${width} ${height}" role="img" aria-label="Horizontal bar chart">${bars}</svg>`;
+}
+
+function svgContributions(contributions) {
+  const rows = Object.entries(contributions);
+  const width = 800;
+  const rowHeight = 34;
+  const height = rows.length * rowHeight + 20;
+  const maxBarWidth = 390;
+  const bars = rows.map(([label, points], index) => {
+    const y = 12 + index * rowHeight;
+    const barWidth = maxBarWidth * points / 3;
+    const color = points === 3 ? "#ff6b76" : points === 2 ? "#f5b04c" : "#22d3ee";
+    return `<text x="8" y="${y + 18}">${escapeHtml(label)}</text>
+      <rect class="contribution-track" x="170" y="${y + 5}" width="${maxBarWidth}" height="14" rx="7"/>
+      <rect x="170" y="${y + 5}" width="${barWidth}" height="14" rx="7" fill="${color}"><title>${escapeHtml(label)}: ${points} points</title></rect>
+      <text x="580" y="${y + 18}">${points} / 3</text>`;
+  }).join("");
+  return `<svg class="chart bars contribution-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Illustrative score contributions">${bars}</svg>`;
+}
+
+function svgAllocation(rows) {
+  const width = 900;
+  const labelWidth = 145;
+  const trackWidth = 470;
+  const rowHeight = 50;
+  const height = rows.length * rowHeight + 30;
+  const maxNeed = Math.max(...rows.map((row) => row.staff_needed), 1);
+  const bars = rows.map((row, index) => {
+    const y = 14 + index * rowHeight;
+    const requestedWidth = trackWidth * row.staff_needed / maxNeed;
+    const allocatedWidth = trackWidth * row.allocated / maxNeed;
+    return `<text x="8" y="${y + 20}">${escapeHtml(row.department)}</text>
+      <rect class="allocation-track" x="${labelWidth}" y="${y + 4}" width="${requestedWidth}" height="18" rx="8">
+        <title>${escapeHtml(row.department)} need: ${fmt(row.staff_needed, 1)}</title>
+      </rect>
+      <rect x="${labelWidth}" y="${y + 4}" width="${allocatedWidth}" height="18" rx="8" fill="#2dd4bf">
+        <title>${escapeHtml(row.department)} allocated: ${fmt(row.allocated, 1)}</title>
+      </rect>
+      <text x="${labelWidth + trackWidth + 18}" y="${y + 19}">${fmt(row.allocated, 1)} / ${fmt(row.staff_needed, 1)}</text>
+      <text class="allocation-unmet" x="${labelWidth + trackWidth + 125}" y="${y + 19}">${fmt(row.unmet, 1)} unmet</text>`;
+  }).join("");
+  return `<svg class="chart bars allocation-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Staff needed compared with staff allocated">${bars}</svg>`;
+}
+
+function svgHistogram(values, bins = 16) {
+  const width = 900;
+  const height = 240;
+  const pad = { top: 16, right: 18, bottom: 36, left: 42 };
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const step = (max - min || 1) / bins;
+  const counts = Array.from({ length: bins }, () => 0);
+  for (const value of values) counts[Math.min(Math.floor((value - min) / step), bins - 1)] += 1;
+  const maxCount = Math.max(...counts, 1);
+  const plotWidth = width - pad.left - pad.right;
+  const plotHeight = height - pad.top - pad.bottom;
+  const bars = counts.map((count, index) => {
+    const barWidth = plotWidth / bins - 3;
+    const barHeight = plotHeight * count / maxCount;
+    const x = pad.left + index * plotWidth / bins + 1;
+    const y = height - pad.bottom - barHeight;
+    const from = min + index * step;
+    const to = from + step;
+    return `<rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="3" fill="#22d3ee" fill-opacity="0.78"><title>${fmt(from, 1)} to ${fmt(to, 1)}: ${count} days</title></rect>`;
+  }).join("");
+  const zeroX = Math.max(pad.left, Math.min(width - pad.right, pad.left + (0 - min) / (max - min || 1) * plotWidth));
+  return `<svg class="chart histogram" viewBox="0 0 ${width} ${height}" role="img" aria-label="Held-out forecast residual distribution">
+    <line class="grid-line" x1="${pad.left}" x2="${width - pad.right}" y1="${height - pad.bottom}" y2="${height - pad.bottom}"/>
+    ${bars}<line class="zero-line" x1="${zeroX}" x2="${zeroX}" y1="${pad.top}" y2="${height - pad.bottom}"/>
+    <g class="axis-labels"><text x="${pad.left}" y="${height - 8}">${fmt(min, 0)}</text>
+      <text x="${width - pad.right}" y="${height - 8}" text-anchor="end">${fmt(max, 0)}</text>
+      <text x="${zeroX + 6}" y="${pad.top + 10}">0 error</text></g></svg>`;
+}
+
+function renderLegend(targetId, chartId, series) {
+  const host = byId(targetId);
+  host.innerHTML = series.map((item, index) => `<button type="button" class="legend-toggle" data-series-index="${index}" aria-pressed="true" style="--legend-color:${item.color}"><i></i>${escapeHtml(item.label)}</button>`).join("");
+  for (const button of host.querySelectorAll("[data-series-index]")) {
+    button.addEventListener("click", () => {
+      const index = Number(button.dataset.seriesIndex);
+      const hidden = button.getAttribute("aria-pressed") === "true";
+      button.setAttribute("aria-pressed", String(!hidden));
+      const chart = byId(chartId);
+      chart.querySelector(`.series-line-${index}`)?.classList.toggle("series-hidden", hidden);
+      chart.querySelector(`.series-band-${index}`)?.classList.toggle("series-hidden", hidden);
+    });
+  }
 }
 
 function table(headers, rows, { maxRows = 200 } = {}) {
@@ -96,14 +212,29 @@ function renderForecast() {
   const forecastPoints = [{
     label: modelData.history.at(-1).date.slice(5),
     y: modelData.history.at(-1).emergency_admissions,
+    tooltip: `Observed ${modelData.history.at(-1).date}: ${fmt(modelData.history.at(-1).emergency_admissions)} admissions`,
   }, ...currentForecast.map((row) => ({
     label: row.date.slice(5), y: row.predicted_admissions,
+    tooltip: `Forecast ${row.date}: ${fmt(row.predicted_admissions, 1)} admissions · ${fmt(row.lower, 1)}–${fmt(row.upper, 1)} interval`,
   }))];
-  $("#forecast-chart").innerHTML = svgLineChart([
-    { name: "Observed", color: "#9BE7FF", values: observed },
-    { name: "Forecast", color: "#2DD4BF", values: forecastPoints, offset: observed.length - 1, dash: true },
-  ]);
-  setText("forecast-legend", `Observed • ${horizon}-day forecast • approximate 90% band from held-out residuals`);
+  const forecastSeries = [
+    { label: "Observed history", color: "#9BE7FF", values: observed },
+    {
+      label: "Prediction · 90% band",
+      color: "#2DD4BF",
+      bandColor: "#2DD4BF",
+      bandLabel: "Approximate 90% interval from held-out residuals",
+      values: forecastPoints,
+      band: [{
+        lower: modelData.history.at(-1).emergency_admissions,
+        upper: modelData.history.at(-1).emergency_admissions,
+      }, ...currentForecast.map((row) => ({ lower: row.lower, upper: row.upper }))],
+      offset: observed.length - 1,
+      dash: true,
+    },
+  ];
+  $("#forecast-chart").innerHTML = svgLineChart(forecastSeries);
+  renderLegend("forecast-legend", "forecast-chart", forecastSeries);
   $("#forecast-table").innerHTML = table(
     ["Date", "Predicted admissions", "Lower band", "Upper band"],
     currentForecast.map((row) => [
@@ -124,9 +255,16 @@ function renderCapacity() {
   setText("peak-shortage", `${fmt(Math.max(...currentCapacity.map((row) => row.shortage)), 0)} beds`);
   setText("shortage-days", `${shortageDays} / ${currentCapacity.length}`);
   setText("unmet-bed-days", fmt(bedDays, 0));
-  $("#capacity-chart").innerHTML = svgLineChart([
-    { color: "#22D3EE", values: currentCapacity.map((row) => ({ label: row.date.slice(5), y: row.projected_free_beds })) },
-  ]);
+  $("#capacity-chart").innerHTML = svgLineChart([{
+    label: "Projected free beds",
+    color: "#22D3EE",
+    values: currentCapacity.map((row) => ({
+      label: row.date.slice(5),
+      y: row.projected_free_beds,
+      color: row.status === "SHORTAGE" ? "#ff6b76" : row.status === "TIGHT" ? "#f5b04c" : "#2dd4bf",
+      tooltip: `${row.date}: ${fmt(row.projected_free_beds, 1)} free beds · ${row.status}`,
+    })),
+  }], { zeroLine: true });
   $("#capacity-table").innerHTML = table(
     ["Date", "Bed demand", "Projected occupied", "Free beds", "Status"],
     currentCapacity.map((row) => [
@@ -141,7 +279,7 @@ function renderTriage() {
   if (fieldIds.some((id) => !byId(id).value || !byId(id).validity.valid)) {
     setText("triage-score", "—");
     setText("triage-band", "Enter values in range");
-    byId("triage-meter").value = 0;
+    byId("triage-gauge").style.setProperty("--gauge-angle", "0deg");
     return;
   }
   const result = scorePatient({
@@ -155,17 +293,19 @@ function renderTriage() {
   });
   setText("triage-score", `${result.score} / 20`);
   setText("triage-band", result.band);
-  byId("triage-meter").value = result.score;
-  $("#triage-parts").innerHTML = table(
-    ["Illustrative factor", "Points"],
-    Object.entries(result.contributions).map(([name, value]) => [name, value]),
-  );
+  const bandColors = { Low: "#2dd4bf", Medium: "#22d3ee", High: "#f5b04c", Critical: "#ff6b76" };
+  const gauge = byId("triage-gauge");
+  gauge.style.setProperty("--gauge-angle", `${result.score / 20 * 360}deg`);
+  gauge.style.setProperty("--gauge-color", bandColors[result.band]);
+  gauge.setAttribute("aria-label", `Illustrative score ${result.score} out of 20, ${result.band}`);
+  $("#triage-parts").innerHTML = svgContributions(result.contributions);
 }
 
 function renderOptimizer() {
   const expectedInpatient = currentForecast.reduce((sum, row) => sum + row.predicted_admissions, 0)
     / currentForecast.length * number("admit");
   const allocation = allocateStaff(number("pool"), expectedInpatient);
+  $("#allocation-chart").innerHTML = svgAllocation(allocation);
   $("#optimizer-table").innerHTML = table(
     ["Department", "Staff needed", "Allocated", "Unmet", "Coverage"],
     allocation.map((row) => [
@@ -178,10 +318,12 @@ function renderOptimizer() {
 
 function renderPerformance() {
   const rows = modelData.test;
-  $("#performance-chart").innerHTML = svgLineChart([
-    { color: "#9BE7FF", values: rows.map((row) => ({ label: row.date.slice(5), y: row.actual })) },
-    { color: "#2DD4BF", dash: true, values: rows.map((row) => ({ label: row.date.slice(5), y: row.predicted })) },
-  ]);
+  const performanceSeries = [
+    { label: "Observed", color: "#9BE7FF", values: rows.map((row) => ({ label: row.date.slice(5), y: row.actual, tooltip: `${row.date}: observed ${fmt(row.actual, 1)}` })) },
+    { label: "Predicted", color: "#2DD4BF", dash: true, values: rows.map((row) => ({ label: row.date.slice(5), y: row.predicted, tooltip: `${row.date}: predicted ${fmt(row.predicted, 1)}` })) },
+  ];
+  $("#performance-chart").innerHTML = svgLineChart(performanceSeries);
+  renderLegend("performance-legend", "performance-chart", performanceSeries);
   setText("r2", fmt(modelData.metrics.r2, 3));
   setText("mae", fmt(modelData.metrics.mae, 2));
   setText("rmse", fmt(modelData.metrics.rmse, 2));
@@ -190,10 +332,26 @@ function renderPerformance() {
     [...modelData.feature_importance].sort((a, b) => a.importance - b.importance),
     "feature", "importance",
   );
+  $("#residual-chart").innerHTML = svgHistogram(rows.map((row) => row.actual - row.predicted));
 }
 
 function renderDataset() {
   const rows = modelData.history.slice(-200);
+  const meanAdmissions = modelData.history.reduce((sum, row) => sum + row.emergency_admissions, 0) / modelData.history.length;
+  const peakAdmissions = Math.max(...modelData.history.map((row) => row.emergency_admissions));
+  const eventDays = modelData.history.filter((row) => row.local_event).length;
+  $("#dataset-metrics").innerHTML = [
+    ["History", `${modelData.history.length} days`],
+    ["Average admissions", `${fmt(meanAdmissions, 1)} / day`],
+    ["Peak admissions", `${fmt(peakAdmissions)} / day`],
+    ["Event days", `${eventDays}`],
+  ].map(([label, value]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong></article>`).join("");
+  const admissions = modelData.history.slice(-90).map((row) => ({
+    label: row.date.slice(5), y: row.emergency_admissions,
+    tooltip: `${row.date}: ${fmt(row.emergency_admissions)} synthetic admissions`,
+  }));
+  $("#dataset-chart").innerHTML = svgLineChart([{ label: "Daily admissions · last 90 days", color: "#9BE7FF", values: admissions }], { height: 220 });
+  $("#dataset-legend").innerHTML = `<span class="legend-static"><i style="--legend-color:#9BE7FF"></i> Daily synthetic admissions · last 90 days</span>`;
   $("#dataset-table").innerHTML = table(
     ["Date", "Admissions", "Beds occupied", "Beds available", "Temperature °C", "Flu index", "Event"],
     rows.map((row) => [

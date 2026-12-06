@@ -10,10 +10,18 @@
   </head>
   <body>
     <header class="topbar">
-      <div>
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <circle cx="32" cy="32" r="29"></circle>
+            <path d="M8 33h12l7-14 10 27 8-16h11"></path>
+          </svg>
+        </div>
+        <div>
         <p class="eyebrow">SYNTHETIC SCENARIO DASHBOARD</p>
         <h1>PROJECT <span>LIFELINE</span></h1>
         <p class="subtitle">Hospital emergency forecasting &amp; resource management</p>
+        </div>
       </div>
       <div class="model-badge" id="model-info">Preparing static model…</div>
     </header>
@@ -56,10 +64,10 @@
 
         <section class="main-content">
           <section class="metrics" aria-label="Key forecast metrics">
-            <article class="metric-card"><span>Next-day admissions</span><strong id="next-admissions">—</strong><small id="next-change">—</small></article>
-            <article class="metric-card"><span>Beds free now</span><strong id="current-beds">—</strong><small>of selected total beds</small></article>
-            <article class="metric-card"><span>Peak projected shortage</span><strong id="peak-shortage">—</strong><small>at worst in selected horizon</small></article>
-            <article class="metric-card"><span>Model R² (test)</span><strong id="model-r2">—</strong><small id="model-mae">—</small></article>
+            <article class="metric-card"><svg class="metric-glyph cyan" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5 4.1 10 2.2-5H21"/></svg><span>Next-day admissions</span><strong id="next-admissions">—</strong><small id="next-change">—</small></article>
+            <article class="metric-card"><svg class="metric-glyph teal" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M8 20v-6h8v6M8 9h.01M16 9h.01"/></svg><span>Beds free now</span><strong id="current-beds">—</strong><small>of selected total beds</small></article>
+            <article class="metric-card"><svg class="metric-glyph amber" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3ZM12 9v5m0 3h.01"/></svg><span>Peak projected shortage</span><strong id="peak-shortage">—</strong><small>at worst in selected horizon</small></article>
+            <article class="metric-card"><svg class="metric-glyph violet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-5 3 2 6-7"/></svg><span>Model R² (test)</span><strong id="model-r2">—</strong><small id="model-mae">—</small></article>
           </section>
 
           <nav class="tabs" role="tablist" aria-label="Dashboard sections">
@@ -75,7 +83,7 @@
           <section id="panel-forecast" role="tabpanel" aria-labelledby="tab-forecast" tabindex="0" data-panel class="panel">
             <h2>Emergency admissions</h2>
             <p class="muted">Observed history and a recursive Random Forest forecast. Scenario overrides affect forecast features.</p>
-            <p id="forecast-legend" class="legend"></p>
+            <div id="forecast-legend" class="chart-legend"></div>
             <div id="forecast-chart" class="chart-card"></div>
             <div id="forecast-table"></div>
           </section>
@@ -83,7 +91,7 @@
           <section id="panel-capacity" role="tabpanel" aria-labelledby="tab-capacity" tabindex="0" data-panel class="panel" hidden>
             <h2>Projected free beds</h2>
             <p class="muted">Occupancy rolls forward using adjustable inpatient admission and discharge assumptions.</p>
-            <div class="metrics compact">
+            <div class="metrics compact two-up">
               <article class="metric-card"><span>Days in shortage</span><strong id="shortage-days">—</strong></article>
               <article class="metric-card"><span>Total unmet bed-days</span><strong id="unmet-bed-days">—</strong></article>
             </div>
@@ -105,14 +113,23 @@
                 <select id="consciousness"><option>Alert</option><option>Voice</option><option>Pain</option><option>Unresponsive</option></select>
               </label>
             </div>
-            <div class="triage-result"><strong id="triage-band">—</strong><span id="triage-score">—</span><progress id="triage-meter" max="20" value="0"></progress></div>
-            <div id="triage-parts"></div>
+            <div class="triage-visual">
+              <div id="triage-gauge" class="score-ring" role="img" aria-label="Illustrative score">
+                <div class="score-ring-center"><strong id="triage-score">—</strong><span>illustrative points</span></div>
+              </div>
+              <div class="triage-breakdown">
+                <div class="triage-heading"><h3 id="triage-band">—</h3><span>Score contributions</span></div>
+                <div id="triage-parts" class="chart-card"></div>
+              </div>
+            </div>
           </section>
 
           <section id="panel-optimizer" role="tabpanel" aria-labelledby="tab-optimizer" tabindex="0" data-panel class="panel" hidden>
             <h2>Staff allocation scenario</h2>
             <p class="inline-disclaimer"><span aria-hidden="true">●</span> Simplified educational allocation model; not an operational staffing tool.</p>
             <p>Allocated staff across departments: <strong id="optimizer-total">—</strong></p>
+            <div class="allocation-legend"><span><i class="allocated-key"></i>Allocated</span><span><i class="needed-key"></i>Requested</span></div>
+            <div id="allocation-chart" class="chart-card"></div>
             <div id="optimizer-table"></div>
           </section>
 
@@ -125,7 +142,11 @@
               <article class="metric-card"><span>RMSE</span><strong id="rmse">—</strong></article>
             </div>
             <h3>Actual vs predicted admissions</h3>
+            <div id="performance-legend" class="chart-legend"></div>
             <div id="performance-chart" class="chart-card"></div>
+            <h3>Prediction error distribution</h3>
+            <p class="muted small">Residual = observed admissions − predicted admissions.</p>
+            <div id="residual-chart" class="chart-card"></div>
             <h3>Feature importance</h3>
             <div id="importance-chart" class="chart-card"></div>
             <p class="muted small">Metrics are on a chronological synthetic holdout; they do not represent real-world performance.</p>
@@ -134,6 +155,10 @@
           <section id="panel-dataset" role="tabpanel" aria-labelledby="tab-dataset" tabindex="0" data-panel class="panel" hidden>
             <div class="section-heading"><div><h2>Synthetic dataset</h2><p class="muted">Most recent 200 of 730 generated days.</p></div>
               <a id="download-data" class="button" download="lifeline_synthetic.csv">Download CSV</a></div>
+            <div id="dataset-metrics" class="metrics compact"></div>
+            <h3>Admissions activity</h3>
+            <div id="dataset-legend" class="chart-legend"></div>
+            <div id="dataset-chart" class="chart-card"></div>
             <div id="dataset-table"></div>
           </section>
 
