@@ -21,9 +21,54 @@ export function percentile(values, fraction) {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 }
 
-export function forecast(data, { horizon, fluIndex, localEvent }) {
+export const INDIA_LOCATIONS = [
+  { name: "All India demo", region: "National demo", temperatureOffset: 0 },
+  { name: "Andhra Pradesh", region: "South", temperatureOffset: 1.1 },
+  { name: "Arunachal Pradesh", region: "Northeast", temperatureOffset: -1.4 },
+  { name: "Assam", region: "Northeast", temperatureOffset: -0.8 },
+  { name: "Bihar", region: "East", temperatureOffset: 0.8 },
+  { name: "Chhattisgarh", region: "Central", temperatureOffset: 1.2 },
+  { name: "Goa", region: "West", temperatureOffset: 1.5 },
+  { name: "Gujarat", region: "West", temperatureOffset: 1.8 },
+  { name: "Haryana", region: "North", temperatureOffset: -0.6 },
+  { name: "Himachal Pradesh", region: "North", temperatureOffset: -2 },
+  { name: "Jharkhand", region: "East", temperatureOffset: 0.4 },
+  { name: "Karnataka", region: "South", temperatureOffset: 0.4 },
+  { name: "Kerala", region: "South", temperatureOffset: 1.3 },
+  { name: "Madhya Pradesh", region: "Central", temperatureOffset: 0.7 },
+  { name: "Maharashtra", region: "West", temperatureOffset: 1.2 },
+  { name: "Manipur", region: "Northeast", temperatureOffset: -1.2 },
+  { name: "Meghalaya", region: "Northeast", temperatureOffset: -1.7 },
+  { name: "Mizoram", region: "Northeast", temperatureOffset: -0.6 },
+  { name: "Nagaland", region: "Northeast", temperatureOffset: -1.1 },
+  { name: "Odisha", region: "East", temperatureOffset: 1.1 },
+  { name: "Punjab", region: "North", temperatureOffset: -0.4 },
+  { name: "Rajasthan", region: "North", temperatureOffset: 1.6 },
+  { name: "Sikkim", region: "Northeast", temperatureOffset: -2.2 },
+  { name: "Tamil Nadu", region: "South", temperatureOffset: 1.6 },
+  { name: "Telangana", region: "South", temperatureOffset: 1 },
+  { name: "Tripura", region: "Northeast", temperatureOffset: 0.2 },
+  { name: "Uttar Pradesh", region: "North", temperatureOffset: 0.2 },
+  { name: "Uttarakhand", region: "North", temperatureOffset: -1.8 },
+  { name: "West Bengal", region: "East", temperatureOffset: 0.9 },
+  { name: "Andaman and Nicobar Islands", region: "Island territories", temperatureOffset: 2 },
+  { name: "Chandigarh", region: "North", temperatureOffset: -0.4 },
+  { name: "Dadra and Nagar Haveli and Daman and Diu", region: "West", temperatureOffset: 1.6 },
+  { name: "Delhi", region: "North", temperatureOffset: 0.5 },
+  { name: "Jammu and Kashmir", region: "North", temperatureOffset: -2.4 },
+  { name: "Ladakh", region: "North", temperatureOffset: -4 },
+  { name: "Lakshadweep", region: "Island territories", temperatureOffset: 2.2 },
+  { name: "Puducherry", region: "South", temperatureOffset: 1.5 },
+];
+
+export function indiaLocation(name) {
+  return INDIA_LOCATIONS.find((location) => location.name === name) ?? INDIA_LOCATIONS[0];
+}
+
+export function forecast(data, { horizon, fluIndex, localEvent, indiaLocation: locationName }) {
   const rows = [...data.history];
   const history = data.history;
+  const location = indiaLocation(locationName);
   const series = history.map((row) => row.emergency_admissions);
   const lastDate = new Date(`${history.at(-1).date}T00:00:00Z`);
   const output = [];
@@ -43,7 +88,7 @@ export function forecast(data, { horizon, fluIndex, localEvent }) {
       day_of_week: dayOfWeek,
       month,
       is_weekend: Number(dayOfWeek >= 5),
-      temperature_c: mean("temperature_c"),
+      temperature_c: mean("temperature_c") + location.temperatureOffset,
       flu_index: fluIndex,
       local_event: Number(localEvent),
       staff_on_duty: staff,
