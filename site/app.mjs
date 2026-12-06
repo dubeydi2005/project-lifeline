@@ -539,11 +539,10 @@ function clearTilt(card) {
 }
 
 function resetBotGaze() {
-  const hero = document.querySelector(".hero-illustration");
-  hero.style.setProperty("--gaze-x", "0px");
-  hero.style.setProperty("--gaze-y", "0px");
-  hero.style.setProperty("--bot-yaw", "0deg");
-  hero.style.setProperty("--bot-pitch", "0deg");
+  const hero = document.querySelector(".hero-art");
+  if (!hero) return;
+  hero.style.setProperty("--art-yaw", "0deg");
+  hero.style.setProperty("--art-pitch", "0deg");
 }
 
 function handlePointerMove(event) {
@@ -579,15 +578,13 @@ function handlePointerMove(event) {
       card.style.setProperty("--spot-y", `${y * 100}%`);
     }
 
-    const hero = target?.closest(".hero-illustration");
+    const hero = target?.closest(".hero-art");
     if (hero) {
       const bounds = hero.getBoundingClientRect();
       const x = Math.max(0, Math.min(1, (pointer.clientX - bounds.left) / bounds.width));
       const y = Math.max(0, Math.min(1, (pointer.clientY - bounds.top) / bounds.height));
-      hero.style.setProperty("--gaze-x", `${(x - 0.5) * 3}px`);
-      hero.style.setProperty("--gaze-y", `${(y - 0.5) * 2}px`);
-      hero.style.setProperty("--bot-yaw", `${(x - 0.5) * 12}deg`);
-      hero.style.setProperty("--bot-pitch", `${(0.5 - y) * 8}deg`);
+      hero.style.setProperty("--art-yaw", `${(x - 0.5) * 8}deg`);
+      hero.style.setProperty("--art-pitch", `${(0.5 - y) * 5}deg`);
     } else {
       resetBotGaze();
     }
@@ -623,7 +620,7 @@ async function start() {
 const forecastControlIds = new Set(["horizon", "flu", "event", "beds", "admit", "discharge", "pool"]);
 for (const control of document.querySelectorAll("input, select")) {
   control.addEventListener("input", () => {
-    if (control.id === "india-location") return;
+    if (control.id === "india-location" || control.id === "site-search") return;
     updateControlOutput(control);
     if (modelData) {
       if (forecastControlIds.has(control.id)) renderForecast();
@@ -631,6 +628,35 @@ for (const control of document.querySelectorAll("input, select")) {
     }
   });
 }
+const menuToggle = byId("menu-toggle");
+const siteNav = byId("site-nav");
+menuToggle.addEventListener("click", () => {
+  const expanded = menuToggle.getAttribute("aria-expanded") === "true";
+  menuToggle.setAttribute("aria-expanded", String(!expanded));
+  siteNav.classList.toggle("is-open", !expanded);
+});
+siteNav.querySelectorAll('a[href^="#"]').forEach((link) => {
+  link.addEventListener("click", () => {
+    menuToggle.setAttribute("aria-expanded", "false");
+    siteNav.classList.remove("is-open");
+  });
+});
+byId("site-search").addEventListener("input", (event) => {
+  const query = event.target.value.trim().toLocaleLowerCase();
+  const cards = [...document.querySelectorAll("[data-searchable]")];
+  let visible = 0;
+  for (const card of cards) {
+    const text = `${card.dataset.searchable} ${card.textContent}`.toLocaleLowerCase();
+    const matches = !query || text.includes(query);
+    card.classList.toggle("is-filtered", !matches);
+    if (matches) visible += 1;
+  }
+  const status = byId("site-search-status");
+  status.hidden = !query;
+  status.textContent = query
+    ? `${visible} matching ${visible === 1 ? "result" : "results"} in services and specialties.`
+    : "";
+});
 byId("india-location").addEventListener("change", () => {
   if (modelData) renderForecast();
 });
