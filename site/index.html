@@ -10,6 +10,7 @@
   </head>
   <body>
     <div class="scroll-progress" role="progressbar" aria-label="Page reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="scroll-progress-fill"></span></div>
+    <div id="cursor-glow" class="cursor-glow" aria-hidden="true"></div>
     <header class="topbar">
       <div class="brand-lockup">
         <div class="brand-mark" aria-hidden="true">
@@ -24,7 +25,7 @@
         <p class="subtitle">Hospital emergency forecasting &amp; resource management</p>
         </div>
       </div>
-      <div class="hero-illustration" aria-hidden="true">
+      <div class="hero-illustration tilt-card" aria-hidden="true">
         <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
         <span class="hero-pulse pulse-one"></span><span class="hero-pulse pulse-two"></span>
         <div class="health-bot">
@@ -51,7 +52,7 @@
       </section>
 
       <div class="dashboard">
-        <aside class="control-panel">
+        <aside class="control-panel tilt-card">
           <h2>Scenario controls</h2>
           <label for="india-location">India scenario location</label>
           <select id="india-location" class="location-select" aria-describedby="india-scenario-hint">
@@ -82,10 +83,10 @@
 
         <section class="main-content">
           <section class="metrics" aria-label="Key forecast metrics">
-            <article class="metric-card reveal"><svg class="metric-glyph cyan" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5 4.1 10 2.2-5H21"/></svg><span>Next-day admissions</span><strong id="next-admissions">—</strong><small id="next-change">—</small></article>
-            <article class="metric-card reveal"><svg class="metric-glyph teal" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M8 20v-6h8v6M8 9h.01M16 9h.01"/></svg><span>Beds free now</span><strong id="current-beds">—</strong><small>of selected total beds</small></article>
-            <article class="metric-card reveal"><svg class="metric-glyph amber" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3ZM12 9v5m0 3h.01"/></svg><span>Peak projected shortage</span><strong id="peak-shortage">—</strong><small>at worst in selected horizon</small></article>
-            <article class="metric-card reveal"><svg class="metric-glyph violet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-5 3 2 6-7"/></svg><span>Model R² (test)</span><strong id="model-r2">—</strong><small id="model-mae">—</small></article>
+            <article class="metric-card reveal tilt-card"><svg class="metric-glyph cyan" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5 4.1 10 2.2-5H21"/></svg><span>Next-day admissions</span><strong id="next-admissions">—</strong><small id="next-change">—</small></article>
+            <article class="metric-card reveal tilt-card"><svg class="metric-glyph teal" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M8 20v-6h8v6M8 9h.01M16 9h.01"/></svg><span>Beds free now</span><strong id="current-beds">—</strong><small>of selected total beds</small></article>
+            <article class="metric-card reveal tilt-card"><svg class="metric-glyph amber" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3ZM12 9v5m0 3h.01"/></svg><span>Peak projected shortage</span><strong id="peak-shortage">—</strong><small>at worst in selected horizon</small></article>
+            <article class="metric-card reveal tilt-card"><svg class="metric-glyph violet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-5 3 2 6-7"/></svg><span>Model R² (test)</span><strong id="model-r2">—</strong><small id="model-mae">—</small></article>
           </section>
 
           <nav class="tabs" role="tablist" aria-label="Dashboard sections">
@@ -104,7 +105,7 @@
             <p class="muted">Observed history and a recursive Random Forest forecast. Scenario overrides affect forecast features.</p>
             <p id="forecast-location-label" class="location-context"></p>
             <div id="forecast-legend" class="chart-legend"></div>
-            <div id="forecast-chart" class="chart-card reveal"></div>
+            <div id="forecast-chart" class="chart-card reveal tilt-card"></div>
             <div id="forecast-table" class="reveal"></div>
           </section>
 
@@ -115,7 +116,7 @@
               <article class="metric-card"><span>Days in shortage</span><strong id="shortage-days">—</strong></article>
               <article class="metric-card"><span>Total unmet bed-days</span><strong id="unmet-bed-days">—</strong></article>
             </div>
-            <div id="capacity-chart" class="chart-card reveal"></div>
+            <div id="capacity-chart" class="chart-card reveal tilt-card"></div>
             <div id="capacity-table" class="reveal"></div>
           </section>
 
@@ -139,7 +140,7 @@
               </div>
               <div class="triage-breakdown">
                 <div class="triage-heading"><h3 id="triage-band">—</h3><span>Score contributions</span></div>
-                <div id="triage-parts" class="chart-card"></div>
+                <div id="triage-parts" class="chart-card tilt-card"></div>
               </div>
             </div>
           </section>
@@ -149,7 +150,7 @@
             <p class="inline-disclaimer"><span aria-hidden="true">●</span> Synthetic staffing scenario; not suitable for operational decisions.</p>
             <p>Allocated staff across departments: <strong id="optimizer-total">—</strong></p>
             <div class="allocation-legend"><span><i class="allocated-key"></i>Allocated</span><span><i class="needed-key"></i>Requested</span></div>
-            <div id="allocation-chart" class="chart-card reveal"></div>
+            <div id="allocation-chart" class="chart-card reveal tilt-card"></div>
             <div id="optimizer-table" class="reveal"></div>
           </section>
 
@@ -163,12 +164,12 @@
             </div>
             <h3>Actual vs predicted admissions</h3>
             <div id="performance-legend" class="chart-legend"></div>
-            <div id="performance-chart" class="chart-card reveal"></div>
+            <div id="performance-chart" class="chart-card reveal tilt-card"></div>
             <h3>Prediction error distribution</h3>
             <p class="muted small">Residual = observed admissions − predicted admissions.</p>
-            <div id="residual-chart" class="chart-card reveal"></div>
+            <div id="residual-chart" class="chart-card reveal tilt-card"></div>
             <h3>Feature importance</h3>
-            <div id="importance-chart" class="chart-card reveal"></div>
+            <div id="importance-chart" class="chart-card reveal tilt-card"></div>
             <p class="muted small">Metrics are on a chronological synthetic holdout; they do not represent real-world performance.</p>
           </section>
 
@@ -178,7 +179,7 @@
             <div id="dataset-metrics" class="metrics compact"></div>
             <h3>Admissions activity</h3>
             <div id="dataset-legend" class="chart-legend"></div>
-            <div id="dataset-chart" class="chart-card reveal"></div>
+            <div id="dataset-chart" class="chart-card reveal tilt-card"></div>
             <div id="dataset-table" class="reveal"></div>
           </section>
 
@@ -196,7 +197,7 @@
             <div id="india-location-groups" class="india-location-groups"></div>
             <h3>Illustrative model-input adjustments</h3>
             <p class="muted small">Assumption-only temperature offsets supplied to the model for demonstration—not climate normals or measured readings.</p>
-            <div id="india-offset-chart" class="chart-card reveal"></div>
+            <div id="india-offset-chart" class="chart-card reveal tilt-card"></div>
           </section>
 
           <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" tabindex="0" data-panel class="panel reveal" hidden>

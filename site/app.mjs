@@ -318,7 +318,7 @@ function renderIndiaExplorer() {
     locationsByRegion.set(location.region, group);
   }
   $("#india-location-groups").innerHTML = [...locationsByRegion]
-    .map(([region, locations]) => `<section class="india-region reveal"><h4>${escapeHtml(region)} <span>${locations.length} ${locations.length === 1 ? "area" : "areas"}</span></h4>
+    .map(([region, locations]) => `<section class="india-region reveal tilt-card"><h4>${escapeHtml(region)} <span>${locations.length} ${locations.length === 1 ? "area" : "areas"}</span></h4>
       <div class="location-chips">${locations.map((location) => `<button type="button" class="location-chip" data-india-location="${escapeHtml(location.name)}" aria-pressed="false" title="Select illustrative ${escapeHtml(location.name)} scenario">
         <span>${escapeHtml(location.name)}</span><small>${location.temperatureOffset > 0 ? "+" : ""}${location.temperatureOffset.toFixed(1)}°C scenario input</small></button>`).join("")}</div></section>`)
     .join("");
@@ -436,7 +436,7 @@ function renderDataset() {
     ["Average admissions", `${fmt(meanAdmissions, 1)} / day`],
     ["Peak admissions", `${fmt(peakAdmissions)} / day`],
     ["Event days", `${eventDays}`],
-  ].map(([label, value]) => `<article class="metric-card"><span>${label}</span><strong>${value}</strong></article>`).join("");
+  ].map(([label, value]) => `<article class="metric-card reveal tilt-card"><span>${label}</span><strong>${value}</strong></article>`).join("");
   const admissions = modelData.history.slice(-90).map((row) => ({
     label: row.date.slice(5), y: row.emergency_admissions,
     tooltip: `${row.date}: ${fmt(row.emergency_admissions)} synthetic admissions`,
@@ -526,6 +526,81 @@ function updateScrollDetails() {
   });
 }
 
+let pointerFrame = 0;
+let pendingPointerEvent;
+let activeTiltCard;
+function clearTilt(card) {
+  if (!card) return;
+  card.style.setProperty("--tilt-x", "0deg");
+  card.style.setProperty("--tilt-y", "0deg");
+  card.style.setProperty("--tilt-lift", "0px");
+  card.style.setProperty("--spot-x", "50%");
+  card.style.setProperty("--spot-y", "50%");
+}
+
+function resetBotGaze() {
+  const hero = document.querySelector(".hero-illustration");
+  hero.style.setProperty("--gaze-x", "0px");
+  hero.style.setProperty("--gaze-y", "0px");
+  hero.style.setProperty("--bot-yaw", "0deg");
+  hero.style.setProperty("--bot-pitch", "0deg");
+}
+
+function handlePointerMove(event) {
+  if (
+    !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    || event.pointerType === "touch"
+  ) return;
+  pendingPointerEvent = event;
+  if (pointerFrame) return;
+  pointerFrame = window.requestAnimationFrame(() => {
+    pointerFrame = 0;
+    const pointer = pendingPointerEvent;
+    const root = document.documentElement;
+    root.style.setProperty("--cursor-x", `${pointer.clientX}px`);
+    root.style.setProperty("--cursor-y", `${pointer.clientY}px`);
+    root.classList.add("has-fine-pointer");
+
+    const target = pointer.target instanceof Element ? pointer.target : null;
+    const card = target?.closest(".tilt-card") ?? null;
+    if (activeTiltCard !== card) {
+      clearTilt(activeTiltCard);
+      activeTiltCard = card;
+    }
+    if (card) {
+      const bounds = card.getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (pointer.clientX - bounds.left) / bounds.width));
+      const y = Math.max(0, Math.min(1, (pointer.clientY - bounds.top) / bounds.height));
+      card.style.setProperty("--tilt-x", `${(x - 0.5) * 7}deg`);
+      card.style.setProperty("--tilt-y", `${(0.5 - y) * 5}deg`);
+      card.style.setProperty("--tilt-lift", "-2px");
+      card.style.setProperty("--spot-x", `${x * 100}%`);
+      card.style.setProperty("--spot-y", `${y * 100}%`);
+    }
+
+    const hero = target?.closest(".hero-illustration");
+    if (hero) {
+      const bounds = hero.getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (pointer.clientX - bounds.left) / bounds.width));
+      const y = Math.max(0, Math.min(1, (pointer.clientY - bounds.top) / bounds.height));
+      hero.style.setProperty("--gaze-x", `${(x - 0.5) * 3}px`);
+      hero.style.setProperty("--gaze-y", `${(y - 0.5) * 2}px`);
+      hero.style.setProperty("--bot-yaw", `${(x - 0.5) * 12}deg`);
+      hero.style.setProperty("--bot-pitch", `${(0.5 - y) * 8}deg`);
+    } else {
+      resetBotGaze();
+    }
+  });
+}
+
+function resetPointerEffects() {
+  clearTilt(activeTiltCard);
+  activeTiltCard = null;
+  document.documentElement.classList.remove("has-fine-pointer");
+  resetBotGaze();
+}
+
 function showError(message) {
   $("#app-error").hidden = false;
   setText("app-error-message", message);
@@ -610,6 +685,9 @@ byId("scroll-top").addEventListener("click", () => {
 });
 window.addEventListener("scroll", updateScrollDetails, { passive: true });
 window.addEventListener("resize", updateScrollDetails);
+document.addEventListener("pointermove", handlePointerMove, { passive: true });
+window.addEventListener("blur", resetPointerEffects);
+document.addEventListener("pointerleave", resetPointerEffects);
 document.querySelector(".scroll-progress").setAttribute("aria-valuenow", "0");
 
 start();
