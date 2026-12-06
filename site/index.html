@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
+    <div class="scroll-progress" role="progressbar" aria-label="Page reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="scroll-progress-fill"></span></div>
     <header class="topbar">
       <div class="brand-lockup">
         <div class="brand-mark" aria-hidden="true">
@@ -23,13 +24,25 @@
         <p class="subtitle">Hospital emergency forecasting &amp; resource management</p>
         </div>
       </div>
+      <div class="hero-illustration" aria-hidden="true">
+        <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
+        <span class="hero-pulse pulse-one"></span><span class="hero-pulse pulse-two"></span>
+        <div class="health-bot">
+          <div class="bot-antenna"></div>
+          <div class="bot-head"><span class="bot-eye eye-left"></span><span class="bot-eye eye-right"></span><span class="bot-smile"></span></div>
+          <div class="bot-body"><span class="bot-cross">+</span></div>
+          <span class="bot-arm arm-left"></span><span class="bot-arm arm-right"></span>
+          <span class="bot-foot foot-left"></span><span class="bot-foot foot-right"></span>
+        </div>
+      </div>
       <div class="model-badge" id="model-info">Preparing static model…</div>
     </header>
 
     <main>
       <div class="status-row" role="note">
-        <span><i class="status-dot"></i> Synthetic data</span>
-        <span><i class="status-dot"></i> Educational prototype · not for clinical use</span>
+        <span><i class="status-dot"></i> India-inspired scenarios</span>
+        <span><i class="status-dot"></i> Synthetic data · no official state records</span>
+        <span class="safety-label">Not for clinical decisions</span>
       </div>
 
       <section id="app-error" class="error-card" role="alert" hidden>
@@ -40,6 +53,11 @@
       <div class="dashboard">
         <aside class="control-panel">
           <h2>Scenario controls</h2>
+          <label for="india-location">India scenario location</label>
+          <select id="india-location" class="location-select" aria-describedby="india-scenario-hint">
+            <option>Loading locations…</option>
+          </select>
+          <p id="india-scenario-hint" class="muted small">Illustrative regional model assumption, not measured local data.</p>
           <label for="horizon">Forecast horizon <output id="horizon-output">7 days</output></label>
           <input id="horizon" type="range" min="3" max="14" value="7" data-output="horizon-output" data-output-format="days">
           <label for="flu">Flu activity <output id="flu-output">0.50</output></label>
@@ -59,15 +77,15 @@
             <button type="button" class="preset-button" data-preset="baseline">Reset defaults</button>
             <button type="button" class="preset-button" data-preset="surge">High-demand surge</button>
           </div>
-          <p class="muted small">Model architecture and synthetic history use fixed reproducible defaults in this static edition.</p>
+          <p class="muted small">The baseline history and model are synthetic. Location selection changes an illustrative input assumption; it does not represent a hospital or state's actual conditions.</p>
         </aside>
 
         <section class="main-content">
           <section class="metrics" aria-label="Key forecast metrics">
-            <article class="metric-card"><svg class="metric-glyph cyan" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5 4.1 10 2.2-5H21"/></svg><span>Next-day admissions</span><strong id="next-admissions">—</strong><small id="next-change">—</small></article>
-            <article class="metric-card"><svg class="metric-glyph teal" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M8 20v-6h8v6M8 9h.01M16 9h.01"/></svg><span>Beds free now</span><strong id="current-beds">—</strong><small>of selected total beds</small></article>
-            <article class="metric-card"><svg class="metric-glyph amber" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3ZM12 9v5m0 3h.01"/></svg><span>Peak projected shortage</span><strong id="peak-shortage">—</strong><small>at worst in selected horizon</small></article>
-            <article class="metric-card"><svg class="metric-glyph violet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-5 3 2 6-7"/></svg><span>Model R² (test)</span><strong id="model-r2">—</strong><small id="model-mae">—</small></article>
+            <article class="metric-card reveal"><svg class="metric-glyph cyan" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.2-5 4.1 10 2.2-5H21"/></svg><span>Next-day admissions</span><strong id="next-admissions">—</strong><small id="next-change">—</small></article>
+            <article class="metric-card reveal"><svg class="metric-glyph teal" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M8 20v-6h8v6M8 9h.01M16 9h.01"/></svg><span>Beds free now</span><strong id="current-beds">—</strong><small>of selected total beds</small></article>
+            <article class="metric-card reveal"><svg class="metric-glyph amber" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3ZM12 9v5m0 3h.01"/></svg><span>Peak projected shortage</span><strong id="peak-shortage">—</strong><small>at worst in selected horizon</small></article>
+            <article class="metric-card reveal"><svg class="metric-glyph violet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-5 3 2 6-7"/></svg><span>Model R² (test)</span><strong id="model-r2">—</strong><small id="model-mae">—</small></article>
           </section>
 
           <nav class="tabs" role="tablist" aria-label="Dashboard sections">
@@ -77,31 +95,33 @@
             <button type="button" id="tab-optimizer" role="tab" aria-controls="panel-optimizer" aria-selected="false" tabindex="-1" data-tab="optimizer">Staffing optimizer</button>
             <button type="button" id="tab-performance" role="tab" aria-controls="panel-performance" aria-selected="false" tabindex="-1" data-tab="performance">Model performance</button>
             <button type="button" id="tab-dataset" role="tab" aria-controls="panel-dataset" aria-selected="false" tabindex="-1" data-tab="dataset">Dataset</button>
+            <button type="button" id="tab-india" role="tab" aria-controls="panel-india" aria-selected="false" tabindex="-1" data-tab="india">India context</button>
             <button type="button" id="tab-about" role="tab" aria-controls="panel-about" aria-selected="false" tabindex="-1" data-tab="about">About</button>
           </nav>
 
-          <section id="panel-forecast" role="tabpanel" aria-labelledby="tab-forecast" tabindex="0" data-panel class="panel">
+          <section id="panel-forecast" role="tabpanel" aria-labelledby="tab-forecast" tabindex="0" data-panel class="panel reveal">
             <h2>Emergency admissions</h2>
             <p class="muted">Observed history and a recursive Random Forest forecast. Scenario overrides affect forecast features.</p>
+            <p id="forecast-location-label" class="location-context"></p>
             <div id="forecast-legend" class="chart-legend"></div>
-            <div id="forecast-chart" class="chart-card"></div>
-            <div id="forecast-table"></div>
+            <div id="forecast-chart" class="chart-card reveal"></div>
+            <div id="forecast-table" class="reveal"></div>
           </section>
 
-          <section id="panel-capacity" role="tabpanel" aria-labelledby="tab-capacity" tabindex="0" data-panel class="panel" hidden>
+          <section id="panel-capacity" role="tabpanel" aria-labelledby="tab-capacity" tabindex="0" data-panel class="panel reveal" hidden>
             <h2>Projected free beds</h2>
             <p class="muted">Occupancy rolls forward using adjustable inpatient admission and discharge assumptions.</p>
             <div class="metrics compact two-up">
               <article class="metric-card"><span>Days in shortage</span><strong id="shortage-days">—</strong></article>
               <article class="metric-card"><span>Total unmet bed-days</span><strong id="unmet-bed-days">—</strong></article>
             </div>
-            <div id="capacity-chart" class="chart-card"></div>
-            <div id="capacity-table"></div>
+            <div id="capacity-chart" class="chart-card reveal"></div>
+            <div id="capacity-table" class="reveal"></div>
           </section>
 
-          <section id="panel-triage" role="tabpanel" aria-labelledby="tab-triage" tabindex="0" data-panel class="panel" hidden>
+          <section id="panel-triage" role="tabpanel" aria-labelledby="tab-triage" tabindex="0" data-panel class="panel reveal" hidden>
             <h2>Illustrative triage score</h2>
-            <p class="inline-disclaimer"><span aria-hidden="true">●</span> Educational scoring only. Invented thresholds; not clinically validated or for patient care.</p>
+            <p class="inline-disclaimer"><span aria-hidden="true">●</span> Illustrative score only. Not clinically validated; never use for patient care.</p>
             <div class="triage-form">
               <label>Age <input id="age" type="number" min="0" max="100" value="45"></label>
               <label>Heart rate (bpm) <input id="heart-rate" type="number" min="30" max="180" value="85"></label>
@@ -124,16 +144,16 @@
             </div>
           </section>
 
-          <section id="panel-optimizer" role="tabpanel" aria-labelledby="tab-optimizer" tabindex="0" data-panel class="panel" hidden>
+          <section id="panel-optimizer" role="tabpanel" aria-labelledby="tab-optimizer" tabindex="0" data-panel class="panel reveal" hidden>
             <h2>Staff allocation scenario</h2>
-            <p class="inline-disclaimer"><span aria-hidden="true">●</span> Simplified educational allocation model; not an operational staffing tool.</p>
+            <p class="inline-disclaimer"><span aria-hidden="true">●</span> Synthetic staffing scenario; not suitable for operational decisions.</p>
             <p>Allocated staff across departments: <strong id="optimizer-total">—</strong></p>
             <div class="allocation-legend"><span><i class="allocated-key"></i>Allocated</span><span><i class="needed-key"></i>Requested</span></div>
-            <div id="allocation-chart" class="chart-card"></div>
-            <div id="optimizer-table"></div>
+            <div id="allocation-chart" class="chart-card reveal"></div>
+            <div id="optimizer-table" class="reveal"></div>
           </section>
 
-          <section id="panel-performance" role="tabpanel" aria-labelledby="tab-performance" tabindex="0" data-panel class="panel" hidden>
+          <section id="panel-performance" role="tabpanel" aria-labelledby="tab-performance" tabindex="0" data-panel class="panel reveal" hidden>
             <h2>Held-out model performance</h2>
             <p id="test-days" class="muted"></p>
             <div class="metrics compact">
@@ -143,37 +163,60 @@
             </div>
             <h3>Actual vs predicted admissions</h3>
             <div id="performance-legend" class="chart-legend"></div>
-            <div id="performance-chart" class="chart-card"></div>
+            <div id="performance-chart" class="chart-card reveal"></div>
             <h3>Prediction error distribution</h3>
             <p class="muted small">Residual = observed admissions − predicted admissions.</p>
-            <div id="residual-chart" class="chart-card"></div>
+            <div id="residual-chart" class="chart-card reveal"></div>
             <h3>Feature importance</h3>
-            <div id="importance-chart" class="chart-card"></div>
+            <div id="importance-chart" class="chart-card reveal"></div>
             <p class="muted small">Metrics are on a chronological synthetic holdout; they do not represent real-world performance.</p>
           </section>
 
-          <section id="panel-dataset" role="tabpanel" aria-labelledby="tab-dataset" tabindex="0" data-panel class="panel" hidden>
+          <section id="panel-dataset" role="tabpanel" aria-labelledby="tab-dataset" tabindex="0" data-panel class="panel reveal" hidden>
             <div class="section-heading"><div><h2>Synthetic dataset</h2><p class="muted">Most recent 200 of 730 generated days.</p></div>
               <a id="download-data" class="button" download="lifeline_synthetic.csv">Download CSV</a></div>
             <div id="dataset-metrics" class="metrics compact"></div>
             <h3>Admissions activity</h3>
             <div id="dataset-legend" class="chart-legend"></div>
-            <div id="dataset-chart" class="chart-card"></div>
-            <div id="dataset-table"></div>
+            <div id="dataset-chart" class="chart-card reveal"></div>
+            <div id="dataset-table" class="reveal"></div>
           </section>
 
-          <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" tabindex="0" data-panel class="panel" hidden>
+          <section id="panel-india" role="tabpanel" aria-labelledby="tab-india" tabindex="0" data-panel class="panel reveal" hidden>
+            <div class="section-heading"><div><p class="eyebrow">INDIA SCENARIO EXPLORER</p><h2>Explore state &amp; territory contexts</h2>
+              <p class="muted">Choose a location to apply a small, illustrative temperature input adjustment to the synthetic forecast.</p></div>
+              <div class="india-emblem" aria-hidden="true"><span>IN</span><i></i><b></b></div></div>
+            <div class="india-disclosure"><strong>Data note</strong><span>These are not state-level health statistics. The model uses one synthetic national demo history; location names group assumption-only scenarios and do not imply local observations.</span></div>
+            <div class="india-summary">
+              <div class="india-summary-icon" aria-hidden="true">⌖</div>
+              <div><span class="muted small">Selected scenario</span><strong id="india-selected-name">All India demo</strong><span id="india-selected-detail" class="muted"></span></div>
+            </div>
+            <h3>States and union territories</h3>
+            <p class="muted small">Selecting a location updates the forecast controls above. All locations are included for context; the underlying sample is synthetic and not location-specific.</p>
+            <div id="india-location-groups" class="india-location-groups"></div>
+            <h3>Illustrative model-input adjustments</h3>
+            <p class="muted small">Assumption-only temperature offsets supplied to the model for demonstration—not climate normals or measured readings.</p>
+            <div id="india-offset-chart" class="chart-card reveal"></div>
+          </section>
+
+          <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" tabindex="0" data-panel class="panel reveal" hidden>
             <h2>About this project</h2>
             <p><strong>Pipeline:</strong> synthetic dataset → lag features → Random Forest regression → bed-capacity analysis → illustrative triage → staffing allocation.</p>
-            <p>This GitHub Pages edition runs entirely in the browser. The forest is trained during the Pages build using the original Python project and its default settings. Scenario changes are calculated locally.</p>
+            <p>This GitHub Pages edition runs entirely in the browser. The forest is trained during the Pages build using the original Python project and its default settings. Scenario changes are calculated locally, with optional India-inspired assumption-only location modifiers.</p>
             <p><strong>Gautam Buddha University</strong> · B.Tech AI mini project<br>Made by Rushil Dubey (235UAI055) and Yogya Yadav (245UAI139) · Submitted to Ujjwal Tomar, Faculty, ICT Department.</p>
-            <p class="inline-disclaimer"><strong>Disclaimer:</strong> All data is synthetic. Triage scoring and optimization are educational prototypes, not validated clinical systems. Do not use for patient care or operations.</p>
+            <p class="inline-disclaimer"><strong>Data &amp; safety:</strong> No official Indian health dataset is included; records and location modifiers are synthetic demo inputs. Triage and capacity views are not validated clinical systems. Do not use for patient care or operations.</p>
             <p><a href="https://github.com/dubeydi2005/project-lifeline">View the source repository</a></p>
           </section>
         </section>
       </div>
     </main>
-    <footer>PROJECT LIFELINE · Synthetic data only · Static browser edition</footer>
+    <footer>PROJECT LIFELINE · India-inspired scenarios · synthetic sample · not clinical guidance</footer>
+    <button id="scroll-top" class="scroll-top" type="button" aria-label="Scroll to top" title="Back to top">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6M12 8v12"></path></svg>
+    </button>
+    <div id="scroll-companion" class="scroll-companion" aria-hidden="true">
+      <div class="mini-bot"><span class="mini-bot-cross">+</span><i></i><b></b></div>
+    </div>
     <script type="module" src="./app.mjs"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import { allocateStaff, analyzeCapacity, forecast, scorePatient } from "./logic.mjs";
+import { allocateStaff, analyzeCapacity, forecast, INDIA_LOCATIONS, indiaLocation, scorePatient } from "./logic.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const byId = (id) => document.getElementById(id);
@@ -193,11 +193,15 @@ function table(headers, rows, { maxRows = 200 } = {}) {
 
 function renderForecast() {
   const horizon = number("horizon");
+  const selectedLocation = byId("india-location").value;
   currentForecast = forecast(modelData, {
     horizon,
     fluIndex: number("flu"),
     localEvent: byId("event").checked,
+    indiaLocation: selectedLocation,
   });
+  updateIndiaSummary();
+  setText("forecast-location-label", `Scenario: ${selectedLocation} · synthetic national demo history · not state-level observations`);
   const last = modelData.history.at(-1);
   const delta = currentForecast[0].predicted_admissions - last.emergency_admissions;
   setText("next-admissions", fmt(currentForecast[0].predicted_admissions));
@@ -243,6 +247,93 @@ function renderForecast() {
   );
   renderCapacity();
   renderOptimizer();
+}
+
+function initializeIndiaLocations() {
+  const selector = byId("india-location");
+  selector.innerHTML = INDIA_LOCATIONS
+    .map((location) => `<option value="${escapeHtml(location.name)}">${escapeHtml(location.name)}</option>`)
+    .join("");
+  selector.value = INDIA_LOCATIONS[0].name;
+}
+
+function renderIndiaOffsetChart() {
+  const grouped = new Map();
+  for (const location of INDIA_LOCATIONS) {
+    if (location.region === "National demo") continue;
+    const values = grouped.get(location.region) ?? [];
+    values.push(location.temperatureOffset);
+    grouped.set(location.region, values);
+  }
+  const rows = [...grouped].map(([region, values]) => ({
+    region,
+    offset: values.reduce((sum, value) => sum + value, 0) / values.length,
+  }));
+  const width = 900;
+  const height = rows.length * 38 + 28;
+  const left = 160;
+  const center = 510;
+  const scale = 45;
+  const bars = rows.map((row, index) => {
+    const y = 12 + index * 38;
+    const x = row.offset < 0 ? center + row.offset * scale : center;
+    const barWidth = Math.abs(row.offset * scale);
+    const value = `${row.offset > 0 ? "+" : ""}${row.offset.toFixed(1)}°C`;
+    return `<text x="8" y="${y + 18}">${escapeHtml(row.region)}</text>
+      <rect x="${x}" y="${y + 4}" width="${barWidth}" height="16" rx="6" fill="${row.offset < 0 ? "#9be7ff" : "#f5b04c"}"><title>${escapeHtml(row.region)} illustrative input offset: ${value}</title></rect>
+      <text x="${row.offset < 0 ? Math.max(left, x - 48) : x + barWidth + 8}" y="${y + 18}">${value}</text>`;
+  }).join("");
+  const grid = `<line class="offset-zero" x1="${center}" x2="${center}" y1="8" y2="${height - 8}"/>`;
+  $("#india-offset-chart").innerHTML = `<svg class="chart bars india-offset-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Illustrative regional model temperature input adjustments">${grid}${bars}</svg>`;
+}
+
+function updateIndiaSummary() {
+  const location = indiaLocation(byId("india-location").value);
+  const futureMonth = currentForecast[0]?.date.slice(5, 7) ?? "01";
+  const monthNumber = Number(futureMonth);
+  const monthRows = modelData.history.filter((row) => row.month === monthNumber);
+  const sample = monthRows.length ? monthRows : modelData.history;
+  const meanTemperature = sample.reduce((sum, row) => sum + row.temperature_c, 0) / sample.length;
+  const adjusted = meanTemperature + location.temperatureOffset;
+  setText("india-selected-name", location.name);
+  setText("india-selected-detail", `${location.region} · synthetic model input: ${adjusted.toFixed(1)}°C (+${location.temperatureOffset.toFixed(1)}°C adjustment)`);
+  setText("india-scenario-hint", `${location.region} scenario · illustrative modifier only, not a local measurement.`);
+  const selector = byId("india-location");
+  for (const option of selector.options) {
+    option.textContent = option.value === "All India demo"
+      ? "All India demo (no location adjustment)"
+      : `${option.value} · ${indiaLocation(option.value).region}`;
+  }
+  document.querySelectorAll("[data-india-location]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.indiaLocation === location.name));
+  });
+}
+
+function renderIndiaExplorer() {
+  const locationsByRegion = new Map();
+  for (const location of INDIA_LOCATIONS) {
+    if (location.region === "National demo") continue;
+    const group = locationsByRegion.get(location.region) ?? [];
+    group.push(location);
+    locationsByRegion.set(location.region, group);
+  }
+  $("#india-location-groups").innerHTML = [...locationsByRegion]
+    .map(([region, locations]) => `<section class="india-region reveal"><h4>${escapeHtml(region)} <span>${locations.length} ${locations.length === 1 ? "area" : "areas"}</span></h4>
+      <div class="location-chips">${locations.map((location) => `<button type="button" class="location-chip" data-india-location="${escapeHtml(location.name)}" aria-pressed="false" title="Select illustrative ${escapeHtml(location.name)} scenario">
+        <span>${escapeHtml(location.name)}</span><small>${location.temperatureOffset > 0 ? "+" : ""}${location.temperatureOffset.toFixed(1)}°C scenario input</small></button>`).join("")}</div></section>`)
+    .join("");
+  document.querySelectorAll("[data-india-location]").forEach((button) => {
+    button.addEventListener("click", () => selectIndiaLocation(button.dataset.indiaLocation));
+  });
+  renderIndiaOffsetChart();
+  updateIndiaSummary();
+  observeReveals(byId("panel-india"));
+}
+
+function selectIndiaLocation(name) {
+  byId("india-location").value = name;
+  updateControlOutput(byId("india-location"));
+  if (modelData) renderForecast();
 }
 
 function renderCapacity() {
@@ -372,6 +463,8 @@ function renderAll() {
   renderTriage();
   renderPerformance();
   renderDataset();
+  renderIndiaExplorer();
+  observeReveals(document);
 }
 
 function updateControlOutput(control) {
@@ -388,6 +481,51 @@ function updateControlOutput(control) {
   output.textContent = value;
 }
 
+let revealObserver;
+function observeReveals(root) {
+  const elements = root.querySelectorAll(".reveal:not(.is-visible)");
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+    elements.forEach((element) => element.classList.add("is-visible"));
+    return;
+  }
+  if (!revealObserver) {
+    revealObserver = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.12, rootMargin: "0px 0px -24px 0px" });
+  }
+  elements.forEach((element) => revealObserver.observe(element));
+}
+
+let previousScrollY = 0;
+let scrollFrame = 0;
+function updateScrollDetails() {
+  if (scrollFrame) return;
+  scrollFrame = window.requestAnimationFrame(() => {
+    scrollFrame = 0;
+    const scrollY = window.scrollY;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const progress = Math.min(100, scrollY / maxScroll * 100);
+    byId("scroll-progress-fill").style.width = `${progress}%`;
+    const progressBar = document.querySelector(".scroll-progress");
+    progressBar.setAttribute("aria-valuenow", String(Math.round(progress)));
+    byId("scroll-top").classList.toggle("is-visible", scrollY > 420);
+    const companion = byId("scroll-companion");
+    companion.classList.toggle("is-visible", scrollY > 260);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const direction = scrollY >= previousScrollY ? 1 : -1;
+      const sway = scrollY === previousScrollY ? 0 : direction * 7;
+      companion.style.setProperty("--scroll-sway", `${sway}deg`);
+      companion.style.setProperty("--scroll-lift", `${Math.min(scrollY * 0.035, 18)}px`);
+    }
+    previousScrollY = scrollY;
+  });
+}
+
 function showError(message) {
   $("#app-error").hidden = false;
   setText("app-error-message", message);
@@ -399,6 +537,7 @@ async function start() {
     if (!response.ok) throw new Error(`Could not load generated dashboard data (${response.status}).`);
     modelData = await response.json();
     setText("model-info", `${modelData.model.history_days} synthetic history days • ${modelData.model.trees} Random Forest trees`);
+    initializeIndiaLocations();
     renderAll();
     document.body.classList.add("ready");
   } catch (error) {
@@ -409,6 +548,7 @@ async function start() {
 const forecastControlIds = new Set(["horizon", "flu", "event", "beds", "admit", "discharge", "pool"]);
 for (const control of document.querySelectorAll("input, select")) {
   control.addEventListener("input", () => {
+    if (control.id === "india-location") return;
     updateControlOutput(control);
     if (modelData) {
       if (forecastControlIds.has(control.id)) renderForecast();
@@ -416,6 +556,9 @@ for (const control of document.querySelectorAll("input, select")) {
     }
   });
 }
+byId("india-location").addEventListener("change", () => {
+  if (modelData) renderForecast();
+});
 
 for (const button of document.querySelectorAll("[data-tab]")) {
   button.addEventListener("click", () => {
@@ -426,7 +569,9 @@ for (const button of document.querySelectorAll("[data-tab]")) {
     document.querySelectorAll("[data-panel]").forEach((panel) => panel.hidden = true);
     button.setAttribute("aria-selected", "true");
     button.tabIndex = 0;
-    byId(`panel-${button.dataset.tab}`).hidden = false;
+    const panel = byId(`panel-${button.dataset.tab}`);
+    panel.hidden = false;
+    observeReveals(panel);
   });
 }
 
@@ -460,4 +605,12 @@ for (const button of document.querySelectorAll("[data-preset]")) {
   });
 }
 
+byId("scroll-top").addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+});
+window.addEventListener("scroll", updateScrollDetails, { passive: true });
+window.addEventListener("resize", updateScrollDetails);
+document.querySelector(".scroll-progress").setAttribute("aria-valuenow", "0");
+
 start();
+updateScrollDetails();
